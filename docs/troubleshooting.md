@@ -2,6 +2,21 @@
 
 이번 실습에서 **실제로 겪은 문제**와 해결 과정을 적었다. 각 항목의 출력 원문은 `run-log.md`에 있다.
 
+## 한눈에 보기: 증상 → 원인 → 조치 → 재검사
+
+| # | 증상 (원문 일부) | 원인 | 조치 | 재검사 결과 |
+| --- | --- | --- | --- | --- |
+| 1 | `AccessDeniedException ... ssm:GetParameter` | practice-user 에 SSM 권한 없음 | AMI 조회를 EC2 `describe-images` 로 (권한은 그대로) | 재실행 → 인스턴스 생성 성공 (run-log 4-2) |
+| 2 | `ssh: connect to host ... port 22: Connection timed out` | 통신사 공유 IP: 브라우저 IP ≠ SSH 출발지 IP | (승인 후) 잠깐 /16 → `$SSH_CLIENT` 로 실제 IP 확인 → 그 IP/32 만 남김 | /32 만으로 SSH 성공 (run-log 5·9장) |
+| 3 | `UNPROTECTED PRIVATE KEY FILE! ... bad permissions` | 키 파일을 다른 사용자도 읽을 수 있음 (재현) | `icacls /inheritance:r /grant:r 나:R` | 원래 키로 접속 성공 (run-log 5장) |
+| 4 | 키 검색 결과 파일 2개·저널 1건 | 검사 명령 `sudo grep "<키>"` 가 sudo 로그에 남음 | 로그의 키를 `[REDACTED]`, 저널 회전·삭제, 검사 방식을 `grep -f <RAM 파일>` 로 | 파일 0, 저널 0 (run-log 8-2) |
+| 5 | `HTTP 404 ... gemini-2.5-flash is no longer available to new users` | 모델이 신규 사용자에게 막힘 | 기본 모델 `gemini-3.5-flash-lite`, `thinkingLevel` | 200 (run-log 7장) |
+| 6 | `400 ... API_KEY_INVALID` (일부러) | 틀린 키 | (재현용) 종료 코드 1 처리 | 진짜 키는 200 |
+| 7 | 내 PC → `http://공인IP` 시간 초과 | 80번을 열지 않음 (의도) | 그대로 둠 (3-2 범위) | 인스턴스 안 localhost 200 |
+| 8 | 한글 깨짐·curl 경로 오류·창 멈춤 | Windows 코드페이지·경로 변환·콘솔 선택 모드 | iconv, 경로 변환 켜기, Esc | 로그 정상, push 성공 |
+
+아래 각 항목은 같은 순서(증상 → 원인/확인 → 해결 → 재검사·배운 점)로 적었다.
+
 ## 1. 인스턴스 생성이 AMI 조회에서 멈춤 (`ssm:GetParameter` AccessDenied)
 
 - **증상**: `cs_create.sh`가 보안 그룹까지만 만들고 멈췄다. 다음 오류가 났다.
