@@ -1,0 +1,81 @@
+$ cd ~/Documents/codyssey-cloud-ai-workspace
+$ git init -b main
+Initialized empty Git repository in C:/Users/CEO/Documents/codyssey-cloud-ai-workspace/.git/
+
+$ git remote add origin https://github.com/ignim-H/codyssey-cloud-ai-workspace.git
+
+$ git add -- README.md .gitignore
+
+$ git commit -m Init: 프로젝트 개요 README · 키/비밀 파일 제외 .gitignore
+[main (root-commit) 3cf434a] Init: 프로젝트 개요 README · 키/비밀 파일 제외 .gitignore
+ 2 files changed, 40 insertions(+)
+ create mode 100644 .gitignore
+ create mode 100644 README.md
+
+$ git add -- scripts/cs_cleanup.sh scripts/cs_create.sh scripts/cs_describe.sh scripts/cs_identity.sh scripts/cs_import_key.sh scripts/cs_stopstart.sh scripts/cs_trail.sh
+
+$ git commit -m Feat: CloudShell 자원 생성·조회·정리 스크립트 (보안 그룹 내 IP/32, t3.micro, CloudTrail 조회)
+[main bf5258a] Feat: CloudShell 자원 생성·조회·정리 스크립트 (보안 그룹 내 IP/32, t3.micro, CloudTrail 조회)
+ 7 files changed, 93 insertions(+)
+ create mode 100644 scripts/cs_cleanup.sh
+ create mode 100644 scripts/cs_create.sh
+ create mode 100644 scripts/cs_describe.sh
+ create mode 100644 scripts/cs_identity.sh
+ create mode 100644 scripts/cs_import_key.sh
+ create mode 100644 scripts/cs_stopstart.sh
+ create mode 100644 scripts/cs_trail.sh
+
+$ git add -- scripts/whoami_check.sh scripts/web_setup.sh scripts/call_once.py scripts/stop_start_probe.sh
+
+$ git commit -m Feat: 인스턴스 안 실행 스크립트 (접속 확인, Nginx 설치·HTTP 200, 환경변수 키로 AI API 1회 호출)
+[main 3732cb4] Feat: 인스턴스 안 실행 스크립트 (접속 확인, Nginx 설치·HTTP 200, 환경변수 키로 AI API 1회 호출)
+ 4 files changed, 101 insertions(+)
+ create mode 100644 scripts/call_once.py
+ create mode 100644 scripts/stop_start_probe.sh
+ create mode 100644 scripts/web_setup.sh
+ create mode 100644 scripts/whoami_check.sh
+
+$ git push -u origin main
+To https://github.com/ignim-H/codyssey-cloud-ai-workspace.git
+ * [new branch]      main -> main
+branch 'main' set up to track 'origin/main'.
+
+$ git add -- scripts/cs_create.sh
+
+$ git commit -m Fix: AMI 조회를 SSM 대신 EC2 describe-images 로 (practice-user 권한 범위), 기존 보안 그룹 재사용
+[main 7977879] Fix: AMI 조회를 SSM 대신 EC2 describe-images 로 (practice-user 권한 범위), 기존 보안 그룹 재사용
+ 1 file changed, 17 insertions(+), 8 deletions(-)
+
+$ git add -- scripts/call_once.py
+
+$ git commit -m Fix: 기본 모델을 gemini-3.5-flash-lite 로 변경 (gemini-2.5-flash 신규 사용자 404), 3.x thinkingLevel 적용
+[main 2765f8d] Fix: 기본 모델을 gemini-3.5-flash-lite 로 변경 (gemini-2.5-flash 신규 사용자 404), 3.x thinkingLevel 적용
+ 1 file changed, 4 insertions(+), 1 deletion(-)
+
+$ git add -- docs/run-log.md
+
+$ git commit -m Docs: 실행 기록 - 키 생성·인스턴스 생성·SSH·Nginx 200·AI API 200·키 흔적 검사·중지/시작·정리·CloudTrail 출력 원문
+[main e326234] Docs: 실행 기록 - 키 생성·인스턴스 생성·SSH·Nginx 200·AI API 200·키 흔적 검사·중지/시작·정리·CloudTrail 출력 원문
+ 1 file changed, 633 insertions(+)
+ create mode 100644 docs/run-log.md
+
+$ git add -- docs/cleanup-checklist.md
+
+$ git commit -m Docs: 정리 체크리스트 - 자원별 식별자·생성 시각·과금 시작·정리 후 결과표
+[main 74fb483] Docs: 정리 체크리스트 - 자원별 식별자·생성 시각·과금 시작·정리 후 결과표
+ 1 file changed, 43 insertions(+)
+ create mode 100644 docs/cleanup-checklist.md
+
+$ git add -- docs/troubleshooting.md
+
+$ git commit -m Docs: 트러블슈팅 - SSM 권한, 통신사 공유 IP 와 SSH, 키 파일 권한, 검사 명령의 키 노출, 모델 404 등
+[main 5398319] Docs: 트러블슈팅 - SSM 권한, 통신사 공유 IP 와 SSH, 키 파일 권한, 검사 명령의 키 노출, 모델 404 등
+ 1 file changed, 74 insertions(+)
+ create mode 100644 docs/troubleshooting.md
+
+$ git add -- README.md
+
+$ git commit -m Docs: README 결과 요약·진행 구조·재현 방법
+[main 4cbbffa] Docs: README 결과 요약·진행 구조·재현 방법
+ 1 file changed, 51 insertions(+), 1 deletion(-)
+
