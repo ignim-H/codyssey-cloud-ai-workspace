@@ -79,3 +79,38 @@ $ git commit -m Docs: README 결과 요약·진행 구조·재현 방법
 [main 4cbbffa] Docs: README 결과 요약·진행 구조·재현 방법
  1 file changed, 51 insertions(+), 1 deletion(-)
 
+$ git add docs/git_workflow.log
+
+$ git commit -m Docs: Git 작업 기록(git_workflow.log)
+[main 9de30e8] Docs: Git 작업 기록(git_workflow.log)
+ 1 file changed, 81 insertions(+)
+ create mode 100644 docs/git_workflow.log
+
+$ git push origin main
+To https://github.com/ignim-H/codyssey-cloud-ai-workspace.git
+   3732cb4..9de30e8  main -> main
+
+$ git add -- docs/run-log.md
+
+$ git commit -m Docs: 평가 보완 - IAM 전환 이유, 접속 증빙 요약표, 키 분실·유출 영향, 200 으로 확인되는 것/아닌 것, 정상·오류 응답 비교, 비밀 값 취급 원칙
+[main 3c3f2e8] Docs: 평가 보완 - IAM 전환 이유, 접속 증빙 요약표, 키 분실·유출 영향, 200 으로 확인되는 것/아닌 것, 정상·오류 응답 비교, 비밀 값 취급 원칙
+ 1 file changed, 83 insertions(+), 1 deletion(-)
+
+$ git add -- docs/cleanup-checklist.md
+
+$ git commit -m Docs: 평가 보완 - 자원별 과금 단위(초·GB-월·시간)와 자원 정리 vs 계정 청구 구분
+[main e05b171] Docs: 평가 보완 - 자원별 과금 단위(초·GB-월·시간)와 자원 정리 vs 계정 청구 구분
+ 1 file changed, 21 insertions(+), 1 deletion(-)
+
+$ git add -- docs/troubleshooting.md
+
+$ git commit -m Docs: 평가 보완 - 증상→원인→조치→재검사 요약표
+[main 87391d1] Docs: 평가 보완 - 증상→원인→조치→재검사 요약표
+ 1 file changed, 15 insertions(+)
+
+$ git add -- README.md
+
+$ git commit -m Docs: 평가 보완 - IAM·Ubuntu·t3.micro·Nginx 선택 이유와 대안 비교
+[main 1a947d6] Docs: 평가 보완 - IAM·Ubuntu·t3.micro·Nginx 선택 이유와 대안 비교
+ 1 file changed, 11 insertions(+)
+
