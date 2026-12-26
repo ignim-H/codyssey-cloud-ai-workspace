@@ -1,0 +1,43 @@
+# 정리 체크리스트 (cleanup-checklist)
+
+실습이 끝난 뒤 만든 자원을 모두 지우고, **다시 조회해서 남은 것이 없는지** 확인했다.
+
+- 리전: 서울 `ap-northeast-2`
+- 시각: UTC. 한국 시간은 +9시간이다.
+- 근거: 출력 원문은 `run-log.md`의 4장(생성), 9장(중지·시작), 10장(정리), 11장(CloudTrail)에 있다.
+
+## 1. 자원표
+
+| 자원 | 식별자 | 생성 시각 (UTC) | 과금 시작 | 정리 방법 | 정리 후 결과 |
+| --- | --- | --- | --- | --- | --- |
+| EC2 인스턴스 (t3.micro, Ubuntu 24.04) | `i-08dddf289b7d8b2a3` | 2026-12-26 08:11:59 (`LaunchTime`, CloudTrail `RunInstances`) | `running`이 된 08:11:59부터 초 단위로 과금. 중지 중(08:28:45~08:29:03)에는 과금 없음 | `terminate-instances` (08:31:28, CloudTrail `TerminateInstances`) | `describe-instances` → **terminated**, PublicIp None |
+| EBS 루트 볼륨 (gp3 8GiB) | `vol-00bc8d0c5ce98c3b3` | 2026-12-26 08:11:59.859 (`CreateTime`) | 만들어진 순간부터 GB-월 단위로 과금. 인스턴스를 중지해도 계속 과금 | 인스턴스 종료 때 함께 삭제 (`DeleteOnTermination: True`) | `describe-volumes --volume-ids` → **InvalidVolume.NotFound**, 전체 볼륨 수 **0** |
+| 키 페어 (ed25519, 가져오기) | `codyssey-practice-key` / `key-0b9016b1d6c72e0e7` | 2026-12-26 08:10:12 (`CreateTime`) | 무료 | `delete-key-pair` → `Return: true` | `describe-key-pairs` 개수 **0** |
+| 보안 그룹 | `codyssey-practice-sg` / `sg-0b6ef5b60f7b00ce6` | 2026-12-26 08:11 (첫 생성 시도 때 만들어짐) | 무료 | 인스턴스 종료를 기다린 뒤 `delete-security-group` → `Return: true` | 남은 보안 그룹은 기본 `default`만 |
+| 공인 IPv4 (자동 할당) | 54.117.157.131 → 중지·시작 뒤 52.78.158.99 | 08:11:59 (시작과 함께 할당) / 08:29:03 (다시 시작) | 할당된 동안 시간당 과금. 중지되면 반납돼서(`PublicIp: null`) 과금이 멈춤 | 인스턴스 종료로 반납 | 종료 후 PublicIp **None**, Elastic IP 개수 **0** |
+| (참고) 기본 VPC·서브넷 | `vpc-0479715f42545fb0b` | 계정 기본값 | 무료 | 지우지 않음 (계정 기본 자원) | 그대로 둠 |
+
+- 인스턴스 실행 시간: 08:11:59~08:28:45(16분 46초)에 08:29:03~08:31:28(2분 25초)을 더해 **약 19분**이다.
+- 이 사용량은 신규 계정 크레딧으로 처리되는 범위예요. AWS는 2025-07-15 이후 가입 계정에 크레딧을 주고 무료·유료 플랜 중 하나를 고르게 해요. 이 계정의 플랜 종류는 root 콘솔의 결제 화면에서 따로 확인해야 해요. practice-user에는 결제 조회 권한이 없어요.
+
+## 2. 체크리스트
+
+- [x] 인스턴스 종료를 확인했다: `terminated`
+- [x] EBS 볼륨이 남지 않았다: `DeleteOnTermination: True`, 조회 결과 NotFound, 전체 0개
+- [x] 키 페어를 삭제했다: AWS 쪽은 0개. 개인 키는 내 PC `~/.ssh`에만 있고 저장소·클라우드에는 없다.
+- [x] 보안 그룹을 삭제했다: `default`만 남았다.
+- [x] 공인 IP와 Elastic IP가 남지 않았다: Elastic IP 0개, 인스턴스 PublicIp None
+- [x] CloudTrail에 생성(`RunInstances`)과 종료(`TerminateInstances`)가 남았다. 둘 다 `practice-user`가 했다.
+- [x] AI API 키가 인스턴스에 남지 않았다. 인스턴스 자체도 종료되고 볼륨까지 삭제돼서 디스크에 있던 기록은 모두 사라졌다.
+- [x] 진단용으로 넓혔던 SSH 규칙(`211.234.0.0/16`)은 원인을 확인한 즉시 삭제했다. 보안 그룹도 결국 지웠다.
+- [ ] (계정 단위, 실습 범위 밖) 결제 화면에서 플랜(무료/유료)과 예상 요금이 0에 가까운지 root로 확인한다.
+
+## 3. 다음에 같은 실습을 할 때 정리 순서
+
+1. `terminate-instances`를 하고 `wait instance-terminated`로 끝날 때까지 기다린다. 끝나기 전에 보안 그룹을 지우면 "사용 중" 오류가 난다.
+2. `delete-key-pair`를 한다.
+3. `delete-security-group`을 한다.
+4. 다시 조회한다: 인스턴스 상태, 볼륨 개수, 키 페어 개수, 보안 그룹 목록, Elastic IP 개수.
+5. 몇 분 뒤 CloudTrail에서 `RunInstances`와 `TerminateInstances`를 확인한다.
+
+명령은 `scripts/cs_cleanup.sh`와 `scripts/cs_trail.sh`에 그대로 있다.
