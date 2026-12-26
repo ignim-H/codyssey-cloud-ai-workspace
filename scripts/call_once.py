@@ -14,7 +14,8 @@ import sys
 import urllib.error
 import urllib.request
 
-MODEL = os.environ.get("AI_MODEL", "gemini-2.5-flash")
+# gemini-2.5-flash 는 2026-12 기준 신규 사용자에게 404 (no longer available to new users) → 후속 모델 사용
+MODEL = os.environ.get("AI_MODEL", "gemini-3.5-flash-lite")
 API_BASE = os.environ.get("AI_API_BASE", "https://generativelanguage.googleapis.com")
 URL = f"{API_BASE}/v1beta/models/{MODEL}:generateContent"
 
@@ -29,6 +30,8 @@ def main() -> int:
             "generationConfig": {"temperature": 0.7, "maxOutputTokens": 256}}
     if MODEL.startswith("gemini-2.5-flash"):
         body["generationConfig"]["thinkingConfig"] = {"thinkingBudget": 0}
+    elif MODEL.startswith("gemini-3") and "flash-lite" in MODEL:
+        body["generationConfig"]["thinkingConfig"] = {"thinkingLevel": "minimal"}  # 3.x 는 thinkingBudget 대신 thinkingLevel
     req = urllib.request.Request(URL, data=json.dumps(body, ensure_ascii=False).encode("utf-8"), method="POST", headers={
         "Content-Type": "application/json; charset=utf-8",
         "x-goog-api-key": key,                      # 키는 헤더로만 (URL·로그에 남지 않게)
