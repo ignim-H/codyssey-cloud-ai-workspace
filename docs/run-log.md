@@ -41,11 +41,19 @@ ap-northeast-2
 | 작업 계정 | IAM 사용자 `practice-user` (`arn:aws:iam::7755****5421:user/practice-user`) | 1장 `get-caller-identity` |
 | 리전 | `ap-northeast-2` (서울) | 1장 `$AWS_REGION` |
 | 키 페어 | `codyssey-practice-key` (`key-0b9016b1d6c72e0e7`, ed25519, 2026-12-26 08:10:12 UTC) | 3장 |
-| 개인 키 위치 | 내 PC `~/.ssh/codyssey-practice-key` (권한: 내 계정 읽기만) — AWS·저장소에는 없음 | 2장 `icacls` |
+| 개인 키 위치 · 분실 영향 | 내 PC `~/.ssh/codyssey-practice-key` (내 계정 읽기만) — AWS 에는 공개 키만 있어 **잃어버리면 다시 받을 수 없고 그 키로는 SSH 불가** | 2장 `icacls`, 2-1 |
 | SSH 접속 | `ssh -i ~/.ssh/codyssey-practice-key ubuntu@54.117.157.131` → `hostname = ip-172-31-39-21`, instance-id `i-08dddf289b7d8b2a3` | 5장 |
 | 누가 만들고 지웠나 | CloudTrail `RunInstances` / `TerminateInstances` 모두 `practice-user` | 11장 |
 
-### 1-2. 왜 root 가 아니라 IAM 사용자로 바꿔서 작업했나
+### 1-2. 전환 전후: 어떤 계정으로 무엇을 했나
+
+| 시점 | 계정 | 한 일 | 근거 |
+| --- | --- | --- | --- |
+| 전환 전 (계정 관리) | root (`IGNIM`, 계정 소유자) | 계정 생성(12-24), root MFA 설정(`mfa/codyssey-ignim`), IAM 사용자 `practice-user` 생성·정책 3개 연결(12-24 17:27 KST), practice-user 비밀번호 재설정(12-26 16:32 KST) | IAM 콘솔 (실습 범위 밖 준비) |
+| 전환 후 (실습 전체) | IAM `practice-user` | CloudShell 접속, 키 페어 가져오기, 보안 그룹·인스턴스 생성, 중지·시작, 종료·삭제, CloudTrail 조회 | 1장 `get-caller-identity` = `user/practice-user`, 11장 CloudTrail `User = practice-user` |
+| 결제·플랜 확인 | root 만 가능 | practice-user 에는 결제 권한을 주지 않음 | cleanup-checklist 1-2 |
+
+### 1-3. 왜 root 가 아니라 IAM 사용자로 바꿔서 작업했나
 
 계정을 처음 만들 때 받은 **root 사용자**로도 EC2 를 만들 수는 있다. 그래도 root 는 MFA 설정·IAM 사용자 생성·결제 확인 같은 **계정 관리에만** 쓰고, 실습은 IAM 사용자 `practice-user` 로 전환해서 했다. 이유는 다음과 같다.
 
@@ -124,6 +132,8 @@ $ /c/Windows/System32/OpenSSH/ssh-keygen.exe -lf C:\Users\CEO\.ssh\codyssey-prac
 - 권한: 상속 제거 후 내 계정(`CEO`)은 **읽기(R)만**. SYSTEM·Administrators 는 Windows 기본 관리 계정이라 OpenSSH 가 허용한다. (권한이 열린 키로 접속하면 어떻게 되는지는 6장에서 직접 재현)
 
 ### 2-1. 개인 키를 잃어버리면 어떻게 되나
+
+> **한 줄 요약**: 개인 키는 내 PC `~/.ssh/codyssey-practice-key` 에만 있고 AWS 는 공개 키만 갖고 있으므로, **이 파일을 잃으면 복구할 수 없고 이 인스턴스에 SSH 로 다시 들어갈 수 없다** (다른 접속 수단을 미리 준비하지 않았다면 볼륨을 옮겨 고치거나 새로 만들어야 함).
 
 - **AWS 는 공개 키만 갖고 있다.** 키 페어를 만들 때(또는 가져올 때) AWS 에 저장되는 것은 공개 키뿐이고, 개인 키는 **다시 내려받거나 복구할 방법이 없다.** 이번처럼 내 PC 에서 만든 경우 개인 키 사본은 `~/.ssh/codyssey-practice-key` 하나뿐이다.
 - **잃어버리면 그 키로는 영영 SSH 접속이 안 된다.** 인스턴스의 `~/.ssh/authorized_keys` 에는 공개 키가 들어 있고, SSH 는 짝이 되는 개인 키로 서명해야만 들여보낸다. 같은 이름으로 새 키를 만들어도 짝이 다르므로 접속이 거부된다 (`Permission denied (publickey)`, 6장 실험과 같은 결과).
@@ -343,7 +353,20 @@ $ curl -s http://localhost
 </html>
 ```
 
-위 한 블록이 **설치 → 실행 상태 → 페이지 작성 → 응답 확인** 순서 그대로다: `apt-get install nginx` (nginx/1.24.0) → `systemctl is-active/is-enabled` = `active`/`enabled` → `index.html` 작성 → **`curl -I http://localhost` → `HTTP/1.1 200 OK`** → `curl -s` 로 방금 쓴 본문이 그대로 나옴.
+**설치와 응답을 한 블록으로 압축** (위 원문에서 줄만 골라낸 것):
+
+```text
+$ sudo apt-get update -qq && sudo apt-get install -y -qq nginx
+(설치 완료: nginx version: nginx/1.24.0 (Ubuntu))
+$ systemctl is-active nginx && systemctl is-enabled nginx
+active
+enabled
+$ curl -I http://localhost
+HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+```
+
+위 원문 블록이 **설치 → 실행 상태 → 페이지 작성 → 응답 확인** 순서 그대로다: `apt-get install nginx` (nginx/1.24.0) → `systemctl is-active/is-enabled` = `active`/`enabled` → `index.html` 작성 → **`curl -I http://localhost` → `HTTP/1.1 200 OK`** → `curl -s` 로 방금 쓴 본문이 그대로 나옴.
 
 | 이 200 으로 확인되는 것 | 이 200 으로는 확인되지 않는 것 |
 | --- | --- |
@@ -472,6 +495,17 @@ $ (잘못된 키 'invalid-key-for-test' 로 같은 호출)
 (exit 1)
 ```
 
+### 7-0. 요청 · 응답 · 마스킹을 한 표로
+
+| 구분 | 값 (위 원문에서) |
+| --- | --- |
+| 키 전달 | 내 PC 환경변수 → `printf \| ssh` 표준입력 → 인스턴스 `read -rs` → 환경변수 `AI_API_KEY` (파일·명령줄에 없음) |
+| 화면 표시(마스킹) | `[확인] AI_API_KEY 길이=53자, 앞 4글자=AQ.A****` |
+| 요청 | `POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent` · 헤더 `x-goog-api-key` (URL 에 키 없음) · 본문 `{"contents":[{"role":"user","parts":[{"text":"클라우드 서버(EC2) 안에서 AI API 를 호출하는 중입니다. …"}]}], "generationConfig":{"temperature":0.7,"maxOutputTokens":256,"thinkingConfig":{"thinkingLevel":"minimal"}}}` |
+| 응답 상태 코드 | **200** |
+| 응답 본문 핵심 | `text`: "클라우드 서버에서 AI API를 호출하며 개발하시느라 수고가 많으십니다! …" · `finishReason: STOP` · `modelVersion: gemini-3.5-flash-lite` · 토큰 29/39/68 |
+| 호출 후 | `unset AI_API_KEY`, 새 접속 `printenv \| grep -c AI_API_KEY` = 0 (8장) |
+
 ### 7-1. 정상 응답과 오류 응답 나란히 보기
 
 | 항목 | 정상 (실제 키) | 오류 (일부러 틀린 키) |
@@ -486,6 +520,18 @@ $ (잘못된 키 'invalid-key-for-test' 로 같은 호출)
 키가 틀려도 **401 이 아니라 400** 이 오므로, 상태 코드만 보지 말고 본문의 `reason` 으로 원인을 구분해야 한다.
 
 ### 7-2. 이 "200" 으로 확인되는 것과 확인되지 않는 것
+
+**짧은 요약**
+
+| ✅ 확인됨 | ❌ 확인 안 됨 |
+| --- | --- |
+| 인스턴스 → 인터넷(HTTPS) 연결 | 답의 정확성 |
+| 키 유효 + 모델 호출 권한 | 사용 한도·요금 |
+| 요청 형식이 맞음 | 키가 어딘가 남았는지 (→ 8장에서 따로 검사) |
+| 답 생성 완료 (`STOP`, 본문 있음) | 매번 성공·지연 안정성 |
+| 실제 모델·토큰 수 | 모델이 계속 제공되는지 |
+
+**자세히**
 
 | 200 + 본문으로 **확인된 것** | 200 만으로는 **확인되지 않는 것** (따로 확인하거나 한계로 남김) |
 | --- | --- |
@@ -551,6 +597,26 @@ $ sudo grep -c "grep -rlF --" /var/log/auth.log   # 예전 검사 명령 흔적(
 2
 $ ls /dev/shm/.k.* 2>/dev/null | wc -l
 0
+```
+
+**비밀 값 이동 경로와 차단 지점 (한 그림)**
+
+```text
+ [내 PC]                                   [인스턴스]
+ Windows 사용자 환경변수 AI_API_KEY
+        │  (화면엔 *, Read-Host -AsSecureString)
+        ▼
+ printf '%s\n' "$AI_API_KEY"  ──stdin──▶ read -rs AI_API_KEY ──▶ export (이 세션만) ──▶ call_once.py
+        │                                     │                                           │ 헤더 x-goog-api-key
+        │                                     │                                           ▼
+        │                                     │                                Gemini API (HTTPS)
+        │                                     └──▶ unset AI_API_KEY (끝나면 지움)
+  ✗ 차단: SSH 명령줄에 키 없음 (sshd·ps 에 안 보임)
+  ✗ 차단: 인스턴스 디스크에 파일로 쓰지 않음 (.bashrc·.env 없음)
+  ✗ 차단: 대화형 셸을 안 써서 ~/.bash_history 자체가 없음
+  ✗ 차단: URL 쿼리(?key=)가 아니라 헤더로 보냄 → 웹 로그·프록시에 안 남음
+  ✗ 차단: 로그·문서에는 길이와 앞 4글자만, 저장 전 grep 으로 키 포함 여부 자동 검사
+  ⚠ 뚫린 곳(발견·수정): 검사용 `sudo grep "<키>"` 명령줄 → sudo 로그 → 8-2 에서 지우고 `grep -f <RAM 파일>` 로 바꿈
 ```
 
 **비밀 값 취급 원칙 (이번에 정한 것)**
