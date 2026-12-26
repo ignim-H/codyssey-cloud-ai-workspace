@@ -19,6 +19,12 @@
 
 ## 1. 인스턴스 생성이 AMI 조회에서 멈춤 (`ssm:GetParameter` AccessDenied)
 
+```text
+aws: [ERROR]: An error occurred (AccessDeniedException) when calling the GetParameter operation: User: arn:aws:iam::7755****5421:user/practice-user is not authorized to perform: ssm:GetParameter on resource: arn:aws:ssm:ap-northeast-2::parameter/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id because no identity-based policy allows the ssm:GetParameter action
+```
+**→ 조치**: AMI 조회를 `aws ec2 describe-images --owners 099720109477 --filters "Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"` 로 교체 (권한은 그대로), 기존 보안 그룹은 이름으로 찾아 재사용.
+**→ 재검사**: 재실행 → `i-08dddf289b7d8b2a3` 생성, `wait instance-running` → `(running)`.
+
 - **증상**: `cs_create.sh`가 보안 그룹까지만 만들고 멈췄다. 다음 오류가 났다.
   `AccessDeniedException ... practice-user is not authorized to perform: ssm:GetParameter on resource ... /aws/service/canonical/ubuntu/server/24.04/... because no identity-based policy allows the ssm:GetParameter action` (run-log 4-1)
 - **원인**: 최신 Ubuntu 이미지 ID를 SSM 공개 파라미터로 찾았다. practice-user에는 과제에서 정한 EC2·CloudShell·CloudTrail 읽기 권한만 있고 SSM 권한은 없다.
@@ -27,6 +33,14 @@
 - **배운 점**: 최소 권한 사용자로 작업할 때는 스크립트가 부르는 API가 권한 안에 있는지 먼저 확인한다. 권한을 늘리는 것보다 권한 안에서 다른 방법을 찾는 게 먼저다.
 
 ## 2. SSH가 계속 `Connection timed out` (통신사 공유 IP 때문에 "내 IP"가 둘)
+
+```text
+   아직 준비 중... (12/12)
+$ ssh -i ~/.ssh/codyssey-practice-key ubuntu@54.117.157.131 'bash -s' < scripts/whoami_check.sh
+ssh: connect to host 54.117.157.131 port 22: Connection timed out
+```
+**→ 조치**: (승인 후) 22번 `211.234.0.0/16` 임시 허용 → 접속해서 `echo $SSH_CLIENT` → `211.234.x.x 60949 22` (실제 출발지) → 임시 규칙 `revoke`, 실제 출발지 `/32` 추가.
+**→ 재검사**: `/32` 규칙만으로 SSH 성공 (중지 전 `06_probe_before`, 재시작 후 `06_probe_after` 모두 접속됨).
 
 - **증상**: 인스턴스 상태 검사는 `ok/ok`였지만 내 PC에서 SSH를 12번 다시 시도해도 `ssh: connect to host 54.117.157.131 port 22: Connection timed out`이 났다.
 - **확인한 것**:
@@ -49,6 +63,19 @@
   - 실험용 복사본은 권한을 되돌린 뒤 즉시 삭제했다.
 
 ## 4. 키가 남았는지 검사하다가, 검사 명령이 키를 로그에 남김
+
+```text
+$ grep -rlF -- "<키 값>" ~ /tmp /etc 2>/dev/null | wc -l   # 키 값 자체로 파일 전체 검색
+2
+$ sudo journalctl --since -1h | grep -cF -- "<키 값>"   # 시스템 로그
+1
+--- 찾아보니 (키는 [KEY] 로 가림) ---
+/var/log/auth.log
+/var/log/journal/ec2e73eaba50aec7f1d3225da6715b83/user-1000.journal
+2026-12-26T08:25:40.265134+00:00 ip-172-31-39-21 sudo:   ubuntu : PWD=/home/ubuntu ; USER=root ; COMMAND=/usr/bin/grep -rlF -- [KEY] /home /root /tmp /etc /var/log
+```
+**→ 조치**: `auth.log` 의 키를 `[REDACTED]` 로 치환, `journalctl --rotate` + `--vacuum-time=1s`, 검사 방식을 `grep -rlF -f /dev/shm/.k.$$` (키는 RAM 파일, 명령줄에 없음) 로 변경, 임시 파일 `shred -u`.
+**→ 재검사**: `sudo grep -rlF -f <키 파일> ... | wc -l` → **0**, `journalctl | grep -cF -f <키 파일>` → **0**, `ls /dev/shm/.k.*` → **0**.
 
 - **증상**: AI 호출 뒤 "키가 인스턴스에 남았는지" 검사했다. `~/.bash_history`와 환경변수는 깨끗했다. 그런데 키 값으로 파일 전체를 검색하니 **2개 파일**, 저널에서 **1건**이 나왔다.
 - **원인**: 검색할 때 `sudo grep -rlF -- "<키>" ...`처럼 **키를 sudo 명령줄에 그대로 넣었다.** sudo는 누가 어떤 명령을 실행했는지 `/var/log/auth.log`와 systemd 저널에 기록한다. 검사 명령 자체가 키를 남긴 것이다.
