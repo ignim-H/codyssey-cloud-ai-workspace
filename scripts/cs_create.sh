@@ -5,14 +5,23 @@ set -euo pipefail
 MYIP="$1"; KEY="$2"; R=ap-northeast-2; NAME=codyssey-practice
 export AWS_REGION=$R AWS_DEFAULT_REGION=$R
 VPC=$(aws ec2 describe-vpcs --filters Name=isDefault,Values=true --query 'Vpcs[0].VpcId' --output text)
-echo "\$ aws ec2 create-security-group --group-name ${NAME}-sg --vpc-id $VPC ..."
-SG=$(aws ec2 create-security-group --group-name ${NAME}-sg --description "codyssey 3-1 SSH from my IP only" --vpc-id "$VPC" \
-     --tag-specifications "ResourceType=security-group,Tags=[{Key=Name,Value=${NAME}-sg}]" --query GroupId --output text)
-echo "$SG"
-echo "\$ aws ec2 authorize-security-group-ingress --group-id $SG --protocol tcp --port 22 --cidr ${MYIP}/32"
-aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port 22 --cidr "${MYIP}/32" \
-  --query 'SecurityGroupRules[].{Id:SecurityGroupRuleId,Port:FromPort,Cidr:CidrIpv4}' --output table
-AMI=$(aws ssm get-parameter --name /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id --query Parameter.Value --output text)
+SG=$(aws ec2 describe-security-groups --filters Name=group-name,Values=${NAME}-sg Name=vpc-id,Values="$VPC" --query 'SecurityGroups[0].GroupId' --output text)
+if [ "$SG" = "None" ] || [ -z "$SG" ]; then
+  echo "\$ aws ec2 create-security-group --group-name ${NAME}-sg --vpc-id $VPC ..."
+  SG=$(aws ec2 create-security-group --group-name ${NAME}-sg --description "codyssey 3-1 SSH from my IP only" --vpc-id "$VPC" \
+       --tag-specifications "ResourceType=security-group,Tags=[{Key=Name,Value=${NAME}-sg}]" --query GroupId --output text)
+  echo "$SG"
+  echo "\$ aws ec2 authorize-security-group-ingress --group-id $SG --protocol tcp --port 22 --cidr ${MYIP}/32"
+  aws ec2 authorize-security-group-ingress --group-id "$SG" --protocol tcp --port 22 --cidr "${MYIP}/32" \
+    --query 'SecurityGroupRules[].{Id:SecurityGroupRuleId,Port:FromPort,Cidr:CidrIpv4}' --output table
+else
+  echo "(보안 그룹 ${NAME}-sg = $SG 이미 있음 - 다시 사용)"
+fi
+# practice-user 에는 ssm:GetParameter 권한이 없으므로(AmazonEC2FullAccess 만 있음) EC2 API 로 Canonical 공식 이미지를 찾는다
+echo "\$ aws ec2 describe-images --owners 099720109477 --filters name=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*  (최신 1개)"
+AMI=$(aws ec2 describe-images --owners 099720109477 --filters "Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*" "Name=state,Values=available" \
+      --query 'sort_by(Images,&CreationDate)[-1].ImageId' --output text)
+aws ec2 describe-images --image-ids "$AMI" --query 'Images[0].{ImageId:ImageId,Name:Name,Owner:OwnerId,Created:CreationDate}' --output json
 echo "\$ aws ec2 run-instances --image-id $AMI (Ubuntu 24.04 LTS) --instance-type t3.micro --key-name $KEY --security-group-ids $SG \\"
 echo "    --block-device-mappings 8GiB gp3 --credit-specification CpuCredits=standard --tag Name=$NAME"
 IID=$(aws ec2 run-instances --image-id "$AMI" --instance-type t3.micro --key-name "$KEY" --security-group-ids "$SG" \
