@@ -68,6 +68,15 @@ ssh -i 키  ─────────────── 22/tcp ─────
 | **키 페어를 내 PC 에서 생성** | 개인 키가 네트워크를 타지 않음 | 콘솔에서 만들면 `.pem` 을 내려받아야 하고 다운로드 폴더 등에 사본이 남기 쉬움 |
 | **Gemini API** | 무료 한도로 실습 가능, REST 한 번으로 호출 (표준 라이브러리만 사용) | — |
 
+### OS · 웹서버: 선택 이유와 실제 명령을 한곳에
+
+| 단계 | 선택 | 실제 명령 (run-log) | 결과 |
+| --- | --- | --- | --- |
+| OS | Ubuntu 24.04 LTS (Canonical 공식, 2029년까지 보안 업데이트) | `aws ec2 describe-images --owners 099720109477 --filters "Name=name,Values=ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"` → `run-instances --image-id ami-02b1f54355f068a87 --instance-type t3.micro` | `PRETTY_NAME="Ubuntu 24.04.5 LTS"` (5장) |
+| 웹서버 설치 | Nginx (가볍고 설정이 짧음, Ubuntu 기본 저장소) | `sudo apt-get install -y nginx` | `nginx/1.24.0 (Ubuntu)` |
+| 실행·자동 시작 | systemd 서비스 | `systemctl is-active nginx && systemctl is-enabled nginx` | `active` / `enabled` |
+| 응답 확인 | localhost | `curl -I http://localhost` | **HTTP/1.1 200 OK** (6장), 재시작 후에도 200 (9장) |
+
 ## 다시 해 보려면
 
 ```bash
